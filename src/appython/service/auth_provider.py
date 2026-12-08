@@ -6,7 +6,12 @@ HTTP requests according to a specific auth mechanism.
 """
 
 import os
-import requests as http_requests
+import random
+import sys
+import threading
+import time
+
+from appython.service import transport
 
 from appython.utils.exceptions import InitializationError
 
@@ -40,6 +45,15 @@ class AuthProvider:
         """
         return {}
 
+    def retry_delay(self, response):
+        """Return seconds to wait before resending a request that got ``response``.
+
+        Returns:
+            float or None: None means do not resend.
+        """
+        del response
+        return None
+
 
 class CognitoAuthProvider(AuthProvider):
     """Authenticates via Cognito login (Developer Edition behavior).
@@ -72,7 +86,7 @@ class CognitoAuthProvider(AuthProvider):
         login_url = f"{self._protect_host}/auth/login"
         payload = {"email": self._email, "password": self._password}
         # Cap the login call so a stalled DE auth endpoint does not hang init.
-        response = http_requests.post(login_url, json=payload, headers=headers, timeout=30)
+        response = transport.post(login_url, json=payload, headers=headers, timeout=30)
         if response.status_code != 200:
             raise InitializationError(
                 err_msg=f"{response.json().get('error', 'Could not authenticate user.')}"
@@ -82,6 +96,150 @@ class CognitoAuthProvider(AuthProvider):
     def authenticate_request(self, method, url, headers, body):
         headers["x-api-key"] = self._api_key
         headers["Authorization"] = self._jwt_token
+        return headers
+
+
+class SSOAuthProvider(AuthProvider):
+    """Developer Edition with credentials from ``pty auth login``.
+
+    Exchanges the stored refresh token for an ID token, keeps it in memory and
+    refreshes it shortly before it expires. Never writes the credentials file.
+    Sends the same headers as CognitoAuthProvider.
+    """
+
+    _EXPIRED_MESSAGE = "Your sign-in expired. Run `pty auth login`."
+    _REFRESH_MARGIN_SECONDS = 300
+    _REFRESH_JITTER_SECONDS = 120
+    # A new API key is rejected with 403 {"message": "Forbidden"} for up to ~90 s after it is
+    # created, so requests made just after `pty auth login` are resent until it works.
+    _KEY_ACTIVATION_SECONDS = 120
+    _KEY_ACTIVATION_RETRY_SECONDS = 5
+    _KEY_ACTIVATION_NOTICE = (
+        "Your new API key is being activated. This can take up to 2 minutes; retrying…"
+    )
+    # After a failed refresh, the same error is raised for this long without contacting the
+    # sign-in service, so callers that retry in a loop cannot trip its per-IP rate limit.
+    _RETRY_AFTER_FAILURE_SECONDS = 30
+    # (refresh token, error message, monotonic time when a new attempt is allowed)
+    _last_failure = None
+
+    def __init__(self, config):
+        self._creds = config.get("sso_credentials") or {}
+        self._protect_host = config.get("protect_host")
+        try:
+            self._timeout = int(config.get("request_timeout") or 30)
+        except (TypeError, ValueError):
+            self._timeout = 30
+        self._api_key = self._creds.get("api_key")
+        self._jwt_token = None
+        self._refresh_at = 0.0
+        self._lock = threading.Lock()
+        self._clock = time.time
+        self._activation_notice_shown = False
+        self._activation_deadline = self._key_activation_deadline()
+
+    def _key_activation_deadline(self):
+        from datetime import datetime
+
+        obtained = self._creds.get("obtained_at")
+        if not isinstance(obtained, str):
+            return None
+        try:
+            signed_in = datetime.fromisoformat(obtained.replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return None
+        # Never wait longer than the window from now, even if obtained_at is in the future.
+        return min(signed_in, self._clock()) + self._KEY_ACTIVATION_SECONDS
+
+    def retry_delay(self, response):
+        if self._activation_deadline is None or response.status_code != 403:
+            return None
+        try:
+            body = response.json()
+        except ValueError:
+            return None
+        if not isinstance(body, dict) or body.get("message") != "Forbidden":
+            return None
+        remaining = self._activation_deadline - self._clock()
+        if remaining <= 0:
+            return None
+        with self._lock:
+            show = not self._activation_notice_shown
+            self._activation_notice_shown = True
+        if show:
+            print(self._KEY_ACTIVATION_NOTICE, file=sys.stderr)
+        return min(self._KEY_ACTIVATION_RETRY_SECONDS, remaining)
+
+    def initialize(self):
+        from appython.service.config import de_base_url
+
+        if not self._creds:
+            raise InitializationError(err_msg="No SSO sign-in found. Run `pty auth login`.")
+        stored = de_base_url(self._creds.get("protect_host"))
+        if not stored:
+            raise InitializationError(
+                err_msg=f"The signed-in host {self._creds.get('protect_host')} is not an allowed "
+                "Developer Edition host. For a test environment, set DEV_EDITION_HOST to that host."
+            )
+        if de_base_url(self._protect_host) != stored:
+            raise InitializationError(
+                err_msg=f"Your SSO sign-in is for {stored}, but the SDK is configured for "
+                f"{self._protect_host}. Unset PTY_CP_HOST, or run `pty auth login` for that environment."
+            )
+        with self._lock:
+            self._refresh()
+
+    def _failed(self, message):
+        SSOAuthProvider._last_failure = (
+            self._creds.get("refresh_token"),
+            message,
+            time.monotonic() + self._RETRY_AFTER_FAILURE_SECONDS,
+        )
+        return InitializationError(err_msg=message)
+
+    def _refresh(self):
+        from appython.auth.tokens import TokenEndpointError, jwt_claims, token_request
+
+        failure = SSOAuthProvider._last_failure
+        if (
+            failure is not None
+            and failure[0] == self._creds.get("refresh_token")
+            and time.monotonic() < failure[2]
+        ):
+            raise InitializationError(err_msg=failure[1])
+        try:
+            tokens = token_request(
+                self._creds["cognito_domain"],
+                {
+                    "grant_type": "refresh_token",
+                    "client_id": self._creds["client_id"],
+                    "refresh_token": self._creds["refresh_token"],
+                },
+                timeout=self._timeout,
+            )
+        except TokenEndpointError as e:
+            if e.error in ("invalid_grant", "unauthorized_client", "invalid_client"):
+                raise self._failed(self._EXPIRED_MESSAGE) from None
+            raise self._failed(f"Could not refresh your sign-in: {e}") from None
+        id_token = tokens.get("id_token")
+        if not isinstance(id_token, str) or not id_token:
+            raise self._failed("Could not refresh your sign-in: no ID token returned.")
+        SSOAuthProvider._last_failure = None
+        lifetime = tokens.get("expires_in")
+        if not isinstance(lifetime, (int, float)) or lifetime <= 0:
+            exp = jwt_claims(id_token).get("exp")
+            lifetime = (exp - time.time()) if isinstance(exp, (int, float)) else 3600
+        delay = lifetime - self._REFRESH_MARGIN_SECONDS - random.uniform(0, self._REFRESH_JITTER_SECONDS)
+        self._jwt_token = id_token
+        self._refresh_at = time.monotonic() + max(30.0, delay)
+
+    def authenticate_request(self, method, url, headers, body):
+        with self._lock:
+            if time.monotonic() >= self._refresh_at:
+                self._refresh()
+            token = self._jwt_token
+        headers["x-api-key"] = self._api_key
+        headers["Authorization"] = token
         return headers
 
 
@@ -178,7 +336,7 @@ class BearerTokenAuthProvider(AuthProvider):
             "client_id": self._client_id,
             "client_secret": self._client_secret,
         }
-        response = http_requests.post(
+        response = transport.post(
             self._token_endpoint,
             data=data,
             headers={"Content-Type": "application/x-www-form-urlencoded"},
@@ -237,6 +395,7 @@ class MTLSAuthProvider(AuthProvider):
 # Registry of auth mode string → provider class
 _PROVIDER_REGISTRY = {
     "cognito": CognitoAuthProvider,
+    "sso": SSOAuthProvider,
     "aws_iam": AWSIAMAuthProvider,
     "bearer_token": BearerTokenAuthProvider,
     "none": NoneAuthProvider,
@@ -259,7 +418,8 @@ def create_auth_provider(config):
     auth_mode = config.get("auth_mode")
     if not auth_mode:
         raise InitializationError(
-            err_msg="Cannot determine auth mode. Set PTY_AUTH_MODE or provide DEV_EDITION_* variables."
+            err_msg="Cannot determine auth mode. Run `pty auth login` (Developer Edition), "
+            "provide DEV_EDITION_* variables, or set PTY_CP_HOST and PTY_AUTH_MODE (Team Edition)."
         )
 
     provider_class = _PROVIDER_REGISTRY.get(auth_mode)
@@ -269,6 +429,43 @@ def create_auth_provider(config):
             err_msg=f"Invalid PTY_AUTH_MODE='{auth_mode}'. Valid modes: {valid_modes}"
         )
 
+    if provider_class is SSOAuthProvider:
+        return _shared_sso_provider(config)
     provider = provider_class(config)
     provider.initialize()
     return provider
+
+
+_sso_lock = threading.Lock()
+_sso_shared = None  # (sign-in key, initialized SSOAuthProvider)
+
+
+def _shared_sso_provider(config):
+    """Return one initialized SSO provider per sign-in, shared by all sessions.
+
+    The provider refreshes its token in memory, so creating a session does not need a new
+    token. Without sharing, every session would call the sign-in service once.
+    """
+    global _sso_shared
+    creds = config.get("sso_credentials") or {}
+    key = (
+        config.get("protect_host"),
+        config.get("request_timeout"),
+        *(creds.get(k) for k in ("protect_host", "cognito_domain", "client_id",
+                                 "refresh_token", "api_key", "obtained_at")),
+    )
+    with _sso_lock:
+        if _sso_shared is not None and _sso_shared[0] == key:
+            return _sso_shared[1]
+        provider = SSOAuthProvider(config)
+        provider.initialize()
+        _sso_shared = (key, provider)
+        return provider
+
+
+def _reset_sso_state():
+    """Forget the shared SSO provider and the last refresh failure (for tests)."""
+    global _sso_shared
+    with _sso_lock:
+        _sso_shared = None
+    SSOAuthProvider._last_failure = None

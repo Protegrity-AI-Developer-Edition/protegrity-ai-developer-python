@@ -789,6 +789,6 @@ def run_create_policy(args):
     print("")
     print("  2. Trigger the Policy Agent Lambda (or wait for the hourly CRON schedule).")
     print("")
-    print("  3. Run: pty-migrate check")
+    print("  3. Run: pty migrate check")
     print()
     return 0

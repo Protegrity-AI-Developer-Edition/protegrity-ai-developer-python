@@ -11,6 +11,7 @@ import os
 import stat
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 _DEFAULTS = {
     "version": "1",
@@ -20,6 +21,8 @@ _DEFAULTS = {
 
 # Legacy DE host
 _DE_HOST = "api.developer-edition.protegrity.com"
+
+_LEGACY_TRIO = ("DEV_EDITION_EMAIL", "DEV_EDITION_PASSWORD", "DEV_EDITION_API_KEY")
 
 # Keys that hold secrets-at-rest. Dropped from file_config if the file is
 # group/world readable (POSIX). Mirrors `~/.pgpass` behavior.
@@ -72,6 +75,55 @@ def _load_file_config():
     return cfg
 
 
+def _host_of(value):
+    value = (value or "").strip()
+    if "://" not in value:
+        value = "https://" + value
+    try:
+        return (urlsplit(value).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def de_allowed_hosts():
+    """Developer Edition hosts the SDK may send SSO credentials to.
+
+    The production host, plus DEV_EDITION_HOST when set (dev-test, QA).
+    """
+    hosts = {_DE_HOST}
+    extra = _host_of(os.getenv("DEV_EDITION_HOST"))
+    if extra:
+        hosts.add(extra)
+    return hosts
+
+
+def is_de_host(value):
+    """True if the host of `value` (a URL or bare host name) is a Developer Edition host."""
+    return bool(value) and _host_of(value) in de_allowed_hosts()
+
+
+def de_base_url(value):
+    """Return ``https://<host>`` if `value` is a bare https origin on an allowlisted host, else None."""
+    try:
+        parts = urlsplit((value or "").strip())
+        port = parts.port
+    except ValueError:
+        return None
+    if (
+        parts.scheme != "https"
+        or not parts.hostname
+        or parts.username
+        or parts.password
+        or port is not None
+        or parts.path not in ("", "/")
+        or parts.query
+        or parts.fragment
+    ):
+        return None
+    host = parts.hostname.lower()
+    return f"https://{host}" if host in de_allowed_hosts() else None
+
+
 def _resolve(env_var, file_config, file_key, default=None):
     """Resolve a config value: env > file > default."""
     return os.getenv(env_var) or file_config.get(file_key) or _DEFAULTS.get(file_key) or default
@@ -79,8 +131,8 @@ def _resolve(env_var, file_config, file_key, default=None):
 
 def _detect_auth_mode():
     """Auto-detect auth mode from environment when PTY_AUTH_MODE is not set."""
-    # If legacy DE vars are present, use cognito
-    if os.getenv("DEV_EDITION_EMAIL") and os.getenv("DEV_EDITION_PASSWORD"):
+    # The full legacy DE trio selects cognito (a partial trio is rejected by _check_legacy_trio)
+    if all(os.getenv(k) for k in _LEGACY_TRIO):
         return "cognito"
 
     # If PTY_CP_HOST is set, try to detect further
@@ -94,6 +146,86 @@ def _detect_auth_mode():
             return "aws_iam"
 
     return None
+
+
+def _check_legacy_trio():
+    """Raise if only part of the legacy DEV_EDITION_* credential set is present.
+
+    DEV_EDITION_HOST is not a credential. Any partial set, including email +
+    password without the API key, is an error.
+    """
+    present = [k for k in _LEGACY_TRIO if os.getenv(k)]
+    if not present or len(present) == len(_LEGACY_TRIO):
+        return
+    missing = [k for k in _LEGACY_TRIO if k not in present]
+    raise EnvironmentError(
+        f"Incomplete Developer Edition credentials: {', '.join(present)} "
+        f"set but {', '.join(missing)} missing. Set all three, or unset them "
+        "and run `pty auth login` to sign in with SSO."
+    )
+
+
+def _team_edition_host(file_config):
+    """The configured protect host if it is a Team Edition (non-allowlisted) host, else None."""
+    host = os.getenv("PTY_CP_HOST") or file_config.get("protect_host")
+    return host if host and not is_de_host(host) else None
+
+
+def _load_sso_credentials(file_config, explicit):
+    """Return the stored SSO credentials when they may be used, else None.
+
+    Never loads them for a Team Edition host. A file that exists but is
+    insecure, corrupt or of an unknown version is an error, not a silent skip.
+    """
+    from appython.auth.credentials import (
+        CredentialsError,
+        credentials_path,
+        load_credentials,
+    )
+
+    te_host = _team_edition_host(file_config)
+    if te_host:
+        if explicit:
+            raise EnvironmentError(
+                f"PTY_AUTH_MODE=sso cannot be used with the Team Edition host {te_host}. "
+                "Unset PTY_CP_HOST to use Developer Edition, or choose a Team Edition auth mode."
+            )
+        return None
+    try:
+        creds = load_credentials()
+    except CredentialsError as e:
+        raise EnvironmentError(str(e)) from None
+    if creds is None and explicit:
+        raise EnvironmentError(
+            f"PTY_AUTH_MODE=sso but no credentials file was found at {credentials_path()}. "
+            "Run `pty auth login`."
+        )
+    return creds
+
+
+def _warn_leftover_vars(explicit_mode, has_de_vars, has_aws_creds, has_te_host):
+    """Warn when an explicit mode is set but variables of another mode are left over."""
+    import warnings
+
+    # explicit aws_iam but DE vars also present (leftover from previous session)
+    if explicit_mode == "aws_iam" and has_te_host and has_de_vars:
+        warnings.warn(
+            "PTY_AUTH_MODE=aws_iam but Developer Edition variables are also set "
+            "(DEV_EDITION_*). These will be ignored. "
+            "To silence this warning, unset: DEV_EDITION_EMAIL, "
+            "DEV_EDITION_PASSWORD, DEV_EDITION_API_KEY.",
+            stacklevel=3,
+        )
+
+    # explicit cognito but TE vars also present (leftover from previous session)
+    if explicit_mode == "cognito" and has_aws_creds and has_te_host:
+        warnings.warn(
+            "PTY_AUTH_MODE=cognito but Team Edition variables are also set "
+            "(PTY_CP_HOST, AWS credentials). These will be ignored. "
+            "To silence this warning, unset: PTY_CP_HOST, AWS_ACCESS_KEY_ID, "
+            "AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, AWS_PROFILE.",
+            stacklevel=3,
+        )
 
 
 def _check_env_conflicts(file_config):
@@ -120,30 +252,15 @@ def _check_env_conflicts(file_config):
             msg += "Set PTY_CP_HOST to your Team Edition endpoint."
         raise EnvironmentError(msg)
 
-    # Warning: explicit aws_iam but DE vars also present (leftover from previous session)
-    if explicit_mode == "aws_iam" and has_te_host and has_de_vars:
-        import warnings
-        warnings.warn(
-            "PTY_AUTH_MODE=aws_iam but Developer Edition variables are also set "
-            "(DEV_EDITION_*). These will be ignored. "
-            "To silence this warning, unset: DEV_EDITION_EMAIL, "
-            "DEV_EDITION_PASSWORD, DEV_EDITION_API_KEY.",
-            stacklevel=2,
-        )
+    _warn_leftover_vars(explicit_mode, has_de_vars, has_aws_creds, has_te_host)
 
-    # Warning: explicit cognito but TE vars also present (leftover from previous session)
-    if explicit_mode == "cognito" and has_aws_creds and has_te_host:
-        import warnings
-        warnings.warn(
-            "PTY_AUTH_MODE=cognito but Team Edition variables are also set "
-            "(PTY_CP_HOST, AWS credentials). These will be ignored. "
-            "To silence this warning, unset: PTY_CP_HOST, AWS_ACCESS_KEY_ID, "
-            "AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, AWS_PROFILE.",
-            stacklevel=2,
-        )
-
-    # Conflict: both DE and TE credentials present without explicit mode
-    if not explicit_mode and has_de_vars and has_aws_creds and has_te_host:
+    # Conflict: DE credentials with TE credentials or a Team Edition host, without explicit mode.
+    # Only the full trio conflicts; a partial one is ignored for a Team Edition host.
+    # A Team Edition host requires a Team Edition mode, so never fall back to cognito.
+    has_full_trio = all(os.getenv(k) for k in _LEGACY_TRIO)
+    if not explicit_mode and has_full_trio and (
+        (has_aws_creds and has_te_host) or _team_edition_host(file_config)
+    ):
         raise EnvironmentError(
             "Conflicting credentials: both DEV_EDITION_* and AWS/PTY_CP_HOST variables are set. "
             "To use Team Edition, unset: DEV_EDITION_EMAIL, DEV_EDITION_PASSWORD, DEV_EDITION_API_KEY. "
@@ -168,9 +285,23 @@ def load_config():
 
     auth_mode = _resolve("PTY_AUTH_MODE", file_config, "auth_mode")
     if not auth_mode:
+        # A Team Edition host takes precedence over the legacy variables
+        if not _team_edition_host(file_config):
+            _check_legacy_trio()
         auth_mode = _detect_auth_mode()
 
+    sso_credentials = None
+    if auth_mode in (None, "sso"):
+        sso_credentials = _load_sso_credentials(file_config, explicit=auth_mode == "sso")
+        if sso_credentials:
+            auth_mode = "sso"
+
     protect_host = _resolve("PTY_CP_HOST", file_config, "protect_host")
+
+    # SSO: the host comes from the credentials file unless one is configured;
+    # SSOAuthProvider then checks that the two agree.
+    if not protect_host and sso_credentials:
+        protect_host = sso_credentials["protect_host"]
 
     # Backward compat: if no PTY_CP_HOST but DE vars exist, build from DE host
     if not protect_host and auth_mode == "cognito":
@@ -206,4 +337,6 @@ def load_config():
         "de_email": os.getenv("DEV_EDITION_EMAIL"),
         "de_password": os.getenv("DEV_EDITION_PASSWORD"),
         "de_api_key": os.getenv("DEV_EDITION_API_KEY"),
+        # SSO credentials from `pty auth login` (sso mode only)
+        "sso_credentials": sso_credentials,
     }

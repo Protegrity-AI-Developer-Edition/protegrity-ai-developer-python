@@ -1,6 +1,6 @@
 [project]
 name = "protegrity-ai-developer-python"
-version = "1.2.2"
+version = "1.3.0"
 description = "Python module for integrating Protegrity's Data Discovery and Protection APIs into GenAI and traditional applications."
 authors = [{ name = "Protegrity", email="info@protegrity.com" }]
 requires-python = ">=3.11"
@@ -12,6 +12,10 @@ dependencies = [
     # PyYAML parses the optional ~/.protegrity/config.yaml config file
     # (PTY_CONFIG_FILE) used for Team Edition / Cloud Protect settings.
     "PyYAML>=6.0",
+    # truststore lets the SDK's HTTPS calls also trust the operating system's
+    # certificate store (company roots behind HTTPS inspection, e.g. Zscaler).
+    # Pure Python, no dependencies. Opt out with PTY_USE_SYSTEM_CERTS=0.
+    "truststore>=0.10",
 ]
 readme = "README.md"
 license = "MIT"
@@ -23,6 +27,7 @@ repository = "https://github.com/Protegrity-AI-Developer-Edition/protegrity-ai-d
 documentation = "http://developer.docs.protegrity.com"
 
 [project.scripts]
+pty = "pty_cli.main:main"
 pty-migrate = "pty_migrate.cli:main"
 
 [tool.setuptools]

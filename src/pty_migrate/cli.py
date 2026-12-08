@@ -1,4 +1,8 @@
-"""CLI entry point for pty-migrate."""
+"""CLI entry point for pty-migrate.
+
+The sub-commands are also available as ``pty migrate …`` (see ``pty_cli``);
+both entry points use ``register_subcommands`` and ``dispatch``.
+"""
 
 import argparse
 import os
@@ -9,13 +13,11 @@ from pty_migrate.create_policy_cmd import run_create_policy
 from pty_migrate.check_cmd import run_check
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        prog="pty-migrate",
-        description="Protegrity Developer Edition to Team Edition migration tool",
-    )
-    subparsers = parser.add_subparsers(dest="command", help="Available commands")
+DESCRIPTION = "Protegrity Developer Edition to Team Edition migration tool"
 
+
+def register_subcommands(subparsers):
+    """Add the stats / create-policy / check sub-commands to an argparse sub-parser group."""
     # stats
     stats_parser = subparsers.add_parser("stats", help="View local usage statistics")
     stats_parser.add_argument(
@@ -66,17 +68,15 @@ def main():
                               help="Also run protect/unprotect against Cloud Protect. "
                                    "Use alone (without PPC creds) for a smoke-only check.")
 
-    args = parser.parse_args()
 
-    if args.command is None:
-        parser.print_help()
-        sys.exit(1)
-
-    # Track whether --ppc-user was explicitly provided (CLI flag, env, or config file)
+def dispatch(args):
+    """Run the parsed sub-command and return its exit code."""
+    # Track whether --ppc-user was explicitly provided (CLI flag, env, or config file).
+    # The flag defaults to None, so this works under any entry point and argv layout.
     if args.command == "create-policy":
         from pty_migrate.config import file_has
         args._ppc_user_explicit = (
-            any(a.startswith("--ppc-user") for a in sys.argv)
+            args.ppc_user is not None
             or bool(os.getenv("PTY_PPC_USER"))
             or file_has("ppc_user")
         )
@@ -87,6 +87,20 @@ def main():
         return run_create_policy(args)
     elif args.command == "check":
         return run_check(args)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="pty-migrate", description=DESCRIPTION)
+    subparsers = parser.add_subparsers(dest="command", help="Available commands")
+    register_subcommands(subparsers)
+
+    args = parser.parse_args(argv)
+
+    if args.command is None:
+        parser.print_help()
+        sys.exit(1)
+
+    return dispatch(args)
 
 
 if __name__ == "__main__":

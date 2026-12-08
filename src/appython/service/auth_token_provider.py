@@ -5,6 +5,8 @@ and retrieving JWT tokens from the authentication endpoint.
 
 import os
 import requests
+
+from appython.service import transport
 from appython.utils.constants import HOST as host
 
 
@@ -42,5 +44,5 @@ class AuthTokenProvider:
         # Bound the login call so a hung auth endpoint does not stall SDK init.
         # Retries are intentionally NOT applied here — auth errors are usually
         # credential issues, not transient, and we do not want to amplify them.
-        response = requests.post(base_url, json=payload, headers=headers, timeout=30)
+        response = transport.post(base_url, json=payload, headers=headers, timeout=30)
         return response
