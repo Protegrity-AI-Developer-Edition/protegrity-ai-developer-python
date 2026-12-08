@@ -2,6 +2,25 @@
 
 All notable changes to the Protegrity AI Developer Edition Python project will be documented in this file.
 
+## [1.3.0] - 2026-12-22
+
+### 🎉 Added
+- **`pty auth login`** — sign in to the hosted Developer Edition with Google or GitHub in the browser. Creates the account on first use and saves credentials to `~/.protegrity/credentials.json` (owner-only, written atomically). On SSH, containers, notebooks and machines without a display it falls back to a link plus a pasted code; `--no-browser` forces this.
+- **`pty auth status`** (`--json`) and **`pty auth logout`** (revokes the sign-in and deletes the file; the API key keeps working on other devices).
+- **`sso` auth mode.** `appython` uses the saved credentials automatically, refreshes its session in memory before it expires, and never writes the file. Credentials are sent only to Developer Edition API hosts.
+  - All sessions in a process share one signed-in session, so creating a session does not contact the sign-in service again.
+  - If refreshing the sign-in fails, the same error is raised for 30 seconds without contacting the sign-in service again, so code that retries in a loop is not blocked by its rate limit.
+- **`pty` command** with `pty auth …` and `pty migrate …`. `pty-migrate` keeps working unchanged.
+- `PTY_CREDENTIALS_FILE` (CI and containers).
+- **New API keys are waited for.** A new API key can be rejected with `403 Forbidden` for up to about 2 minutes. In `sso` mode, a request that gets this response within 2 minutes of `pty auth login` is resent every 5 seconds until it works, with one notice on stderr. Other `401`/`403` responses are returned as before.
+- **Operating system certificates are trusted** for HTTPS to Protegrity services (via `truststore`), so networks with HTTPS inspection such as Zscaler work without `pip-system-certs`. Verification and hostname checks are unchanged. Opt out with `PTY_USE_SYSTEM_CERTS=0`; `REQUESTS_CA_BUNDLE` / `CURL_CA_BUNDLE` still take precedence. New dependency: `truststore`.
+
+### 🔄 Changed
+- Credential resolution without `PTY_AUTH_MODE`: a Team Edition host, then `DEV_EDITION_*` credentials, then the `pty auth login` file. Without a Team Edition host, setting only some of `DEV_EDITION_EMAIL` / `DEV_EDITION_PASSWORD` / `DEV_EDITION_API_KEY` now raises an error naming the missing variables, before any sign-in is attempted. A Team Edition host takes precedence: a partial `DEV_EDITION_*` set is ignored, and the full set together with a Team Edition host is now a conflicting-credentials error (1.2.2 used `cognito` and sent the Developer Edition token to that host).
+- Usage statistics follow the resolved auth mode: on for `sso` and `cognito`, off for Team Edition modes even if a stray `DEV_EDITION_*` variable is set. `PTY_STATS` still overrides.
+
+---
+
 ## [1.2.2] - 2026-09-11
 
 ### 📦 Distribution

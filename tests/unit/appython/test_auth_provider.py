@@ -33,7 +33,7 @@ class TestCognitoAuthProvider:
         defaults.update(overrides)
         return defaults
 
-    @patch("appython.service.auth_provider.http_requests.post")
+    @patch("appython.service.auth_provider.transport.post")
     def test_initialize_success(self, mock_post):
         mock_post.return_value = MagicMock(
             status_code=200,
@@ -43,7 +43,7 @@ class TestCognitoAuthProvider:
         provider.initialize()
         assert provider._jwt_token == "mock-jwt-token"
 
-    @patch("appython.service.auth_provider.http_requests.post")
+    @patch("appython.service.auth_provider.transport.post")
     def test_initialize_calls_login_endpoint(self, mock_post):
         mock_post.return_value = MagicMock(
             status_code=200,
@@ -70,7 +70,7 @@ class TestCognitoAuthProvider:
         with pytest.raises(InitializationError):
             provider.initialize()
 
-    @patch("appython.service.auth_provider.http_requests.post")
+    @patch("appython.service.auth_provider.transport.post")
     def test_initialize_login_failure(self, mock_post):
         mock_post.return_value = MagicMock(
             status_code=401,
@@ -80,7 +80,7 @@ class TestCognitoAuthProvider:
         with pytest.raises(InitializationError):
             provider.initialize()
 
-    @patch("appython.service.auth_provider.http_requests.post")
+    @patch("appython.service.auth_provider.transport.post")
     def test_authenticate_request_adds_headers(self, mock_post):
         mock_post.return_value = MagicMock(
             status_code=200,
@@ -207,7 +207,7 @@ class TestBearerTokenAuthProvider:
         result = provider.authenticate_request("POST", "http://api/v1/protect", headers, {})
         assert result["Authorization"] == "Bearer tok123"
 
-    @patch("appython.service.auth_provider.http_requests.post")
+    @patch("appython.service.auth_provider.transport.post")
     def test_oauth2_client_credentials_flow(self, mock_post):
         mock_post.return_value = MagicMock(
             status_code=200,
@@ -225,7 +225,7 @@ class TestBearerTokenAuthProvider:
         assert provider._access_token == "oauth-token-abc"
         mock_post.assert_called_once()
 
-    @patch("appython.service.auth_provider.http_requests.post")
+    @patch("appython.service.auth_provider.transport.post")
     def test_oauth2_token_fetch_failure(self, mock_post):
         mock_post.return_value = MagicMock(
             status_code=400,
