@@ -193,13 +193,12 @@ class PPCClient:
 
     def init_pim(self):
         """Initialize PIM (first-time setup). Idempotent."""
-        if self.is_pim_initialized():
+        if not self.is_pim_initialized():
+            resp = self._post("/v2/pim/init", {})
+            if resp.status_code not in (200, 201, 204, 409):
+                resp.raise_for_status()
+        else:
             logger.debug("PIM already initialized")
-            return True
-        resp = self._post("/v2/pim/init", {})
-        if resp.status_code in (200, 201, 204, 409):
-            return True
-        resp.raise_for_status()
         return True
 
     # ──────────────────────────────────────────────────────────

@@ -729,7 +729,7 @@ def run_check(args):
         else:
             print(f"  ✗ Authentication failed: {auth_detail}")
             print("    → Verify your credentials and that the policy is deployed on your PPC")
-            print("    → Run: pty-migrate create-policy --ppc-host <your-ppc-host> --ppc-password <password>")
+            print("    → Run: pty migrate create-policy --ppc-host <your-ppc-host> --ppc-password <password>")
             issues += 1
     elif do_protect_test:
         print("  ⊘ Authentication: skipped (prerequisites not met)")
@@ -764,7 +764,7 @@ def run_check(args):
             else:
                 print(f"  · {label}: {detail}")
         if ppc_failed:
-            print(f"    → Run: pty-migrate create-policy --ppc-host {ppc['host']} --ppc-password <password>")
+            print(f"    → Run: pty migrate create-policy --ppc-host {ppc['host']} --ppc-password <password>")
             print("      (add --full to create the full Developer Edition policy)")
             if dev_edition_uid:
                 print(f"    → Ensure the DevEdition datastore (id={dev_edition_uid}) has the KMS export key configured.")
@@ -802,7 +802,7 @@ def run_check(args):
             print(f"    {step}. Trigger the Policy Agent Lambda so the policy is published to Cloud Protect")
             print("       (runs hourly if CRON enabled, or invoke manually from the AWS Lambda console).")
             step += 1
-            print(f"    {step}. Re-run `pty-migrate check --with-protect-fn-test` to verify end-to-end.")
+            print(f"    {step}. Re-run `pty migrate check --with-protect-fn-test` to verify end-to-end.")
             step += 1
         de_vars_set = [v for v in (
             "DEV_EDITION_EMAIL", "DEV_EDITION_PASSWORD", "DEV_EDITION_API_KEY",
@@ -846,7 +846,7 @@ def run_check(args):
             step += 1
         if ppc_failed:
             print(f"    {step}. Create/deploy the Developer Edition policy on PPC:")
-            print("       pty-migrate create-policy --ppc-host <your-ppc-host> --ppc-password <password> --full")
+            print("       pty migrate create-policy --ppc-host <your-ppc-host> --ppc-password <password> --full")
             step += 1
             ds_id_token = dev_edition_uid if dev_edition_uid else "{id}"
             print(f"    {step}. Add the KMS export key to the DevEdition datastore:")

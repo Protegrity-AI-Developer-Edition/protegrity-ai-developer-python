@@ -303,7 +303,7 @@ def run_create_policy(args):
         cli_password, "PTY_PPC_PASSWORD", "ppc_password"
     )
     if pw_source == "cli":
-        print("  ⚠ --ppc-password on the command line is recorded in shell history.")
+        print("  WARNING: --ppc-password on the command line is recorded in shell history.")
         print("    Prefer: export PTY_PPC_PASSWORD='...'  (or omit to be prompted).")
         args.ppc_password = resolved_pw
     elif pw_source == "env":
@@ -789,6 +789,6 @@ def run_create_policy(args):
     print("")
     print("  2. Trigger the Policy Agent Lambda (or wait for the hourly CRON schedule).")
     print("")
-    print("  3. Run: pty-migrate check")
+    print("  3. Run: pty migrate check")
     print()
     return 0

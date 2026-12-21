@@ -4,13 +4,19 @@ endpoint using the `requests` library. It includes methods to send POST requests
 the necessary headers for authentication.
 """
 
+import time
+
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from appython.service import transport
+from appython.service.auth_provider import AuthProvider
+
 
 _DEFAULT_TIMEOUT = 30
 _DEFAULT_MAX_RETRIES = 3
+_sleep = time.sleep
 
 # One Session per (max_retries, backoff) combination so a connection pool can be
 # reused across calls without re-mounting adapters on every request.
@@ -22,6 +28,7 @@ def _get_session(max_retries: int) -> requests.Session:
     if sess is not None:
         return sess
     sess = requests.Session()
+    retry = 0
     if max_retries > 0:
         retry = Retry(
             total=max_retries,
@@ -34,9 +41,8 @@ def _get_session(max_retries: int) -> requests.Session:
             respect_retry_after_header=True,
             raise_on_status=False,
         )
-        adapter = HTTPAdapter(max_retries=retry)
-        sess.mount("https://", adapter)
-        sess.mount("http://", adapter)  # NOSONAR - adapter prefix for local dev/testing, not an outbound URL
+        sess.mount("http://", HTTPAdapter(max_retries=retry))  # NOSONAR - adapter prefix for local dev/testing, not an outbound URL
+    sess.mount("https://", transport.https_adapter(max_retries=retry))
     _session_cache[max_retries] = sess
     return sess
 
@@ -81,7 +87,7 @@ class RequestHandler:
         }
         # Legacy path: apply default timeout but no retries (preserves caller
         # behavior for the older DE auth flow).
-        response = requests.post(
+        response = transport.post(
             base_url, json=payload, headers=headers, timeout=_DEFAULT_TIMEOUT
         )
         return response
@@ -104,14 +110,22 @@ class RequestHandler:
 
         Returns:
             Response: The HTTP response object returned by the `requests.post` call.
+            If the auth provider asks for it (see ``AuthProvider.retry_delay``), the
+            request is resent and the last response is returned.
         """
         timeout, max_retries = _resolve_resilience(config)
-        headers = {"Content-Type": "application/json"}
-        headers = auth_provider.authenticate_request("POST", url, headers, payload)
-        kwargs = auth_provider.get_request_kwargs()
         session = _get_session(max_retries)
-        response = session.post(
-            url, json=payload, headers=headers, timeout=timeout, **kwargs
-        )
-        return response
+        while True:
+            headers = {"Content-Type": "application/json"}
+            headers = auth_provider.authenticate_request("POST", url, headers, payload)
+            kwargs = auth_provider.get_request_kwargs()
+            response = session.post(
+                url, json=payload, headers=headers, timeout=timeout, **kwargs
+            )
+            delay = None
+            if isinstance(auth_provider, AuthProvider):
+                delay = auth_provider.retry_delay(response)
+            if not isinstance(delay, (int, float)) or delay <= 0:
+                return response
+            _sleep(delay)
 

@@ -5,7 +5,7 @@ Feature: Successful Protection Operations For String Input Data
 
     Background:
         Given the appython module is available via the protegrity_developer_python installation
-        And the enviroment variables DEV_EDITION_EMAIL, DEV_EDITION_PASSWORD and DEV_EDITION_API_KEY are set
+        And Developer Edition credentials are available
         And a policy is deployed with required data elements and user "superuser" is present
 
     @tokenization @single @string @positive

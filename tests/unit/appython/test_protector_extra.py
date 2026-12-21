@@ -16,8 +16,8 @@ def setup_auth_env():
 
 def test_protector_versions_and_lifecycle():
     p = Protector()
-    assert p.get_version() == "1.2.2"
-    assert "1.2.2" in p.get_version_ex()
+    assert p.get_version() == "1.3.0"
+    assert "1.3.0" in p.get_version_ex()
     assert p.terminate() is True
 
     with pytest.raises(ProtectorError):
