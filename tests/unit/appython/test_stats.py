@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 from datetime import date
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -207,7 +208,7 @@ class TestStatsWriter:
     def test_stats_path_custom(self):
         with patch.dict(os.environ, {"PTY_STATS_FILE": "/tmp/custom_stats.json"}):
             path = _stats_path()
-            assert str(path) == "/tmp/custom_stats.json"
+            assert path == Path("/tmp/custom_stats.json")
 
 
 class TestMergeSession:

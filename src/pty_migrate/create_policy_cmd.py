@@ -303,7 +303,7 @@ def run_create_policy(args):
         cli_password, "PTY_PPC_PASSWORD", "ppc_password"
     )
     if pw_source == "cli":
-        print("  ⚠ --ppc-password on the command line is recorded in shell history.")
+        print("  WARNING: --ppc-password on the command line is recorded in shell history.")
         print("    Prefer: export PTY_PPC_PASSWORD='...'  (or omit to be prompted).")
         args.ppc_password = resolved_pw
     elif pw_source == "env":

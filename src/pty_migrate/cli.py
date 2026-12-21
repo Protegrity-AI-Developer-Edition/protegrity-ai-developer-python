@@ -71,6 +71,13 @@ def register_subcommands(subparsers):
 
 def dispatch(args):
     """Run the parsed sub-command and return its exit code."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(errors="replace")
+            except (OSError, ValueError):
+                pass
+
     # Track whether --ppc-user was explicitly provided (CLI flag, env, or config file).
     # The flag defaults to None, so this works under any entry point and argv layout.
     if args.command == "create-policy":

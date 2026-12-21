@@ -113,7 +113,7 @@ def test_status_command_shows_the_signed_in_account(capsys, creds_file, dev_test
     pty_main(["auth", "status"])
     out = capsys.readouterr().out
     assert "SSO sign-in: dev@example.com (Google)" in out
-    assert "dev-test" not in out
+    assert "example-sso" not in out
 
 
 def test_status_command_hides_saved_sso_details_when_not_in_use(

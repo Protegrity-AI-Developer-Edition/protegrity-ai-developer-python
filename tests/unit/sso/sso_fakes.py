@@ -3,12 +3,12 @@
 import base64
 import json
 
-PORTAL = "https://account-test.developer-edition.protegrity.com"
-API_HOST = "api-test.developer-edition.protegrity.com"
+PORTAL = "https://account.example.test"
+API_HOST = "api.example.test"
 API = f"https://{API_HOST}"
-DOMAIN = "https://pde-sso-dev-test.auth.us-east-1.amazoncognito.com"
-ISSUER = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_SnoYvQiBv"
-CLIENT_ID = "7s8qplks9abamg542bbj1s0q7c"
+DOMAIN = "https://example-sso.auth.us-east-1.amazoncognito.com"
+ISSUER = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_TestPool1"
+CLIENT_ID = "testclient1234567890abcdef"
 API_KEY = "0zumABCDEFGHIJKLMNOPQRSTUV"
 
 

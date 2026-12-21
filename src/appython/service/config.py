@@ -88,7 +88,7 @@ def _host_of(value):
 def de_allowed_hosts():
     """Developer Edition hosts the SDK may send SSO credentials to.
 
-    The production host, plus DEV_EDITION_HOST when set (dev-test, QA).
+    The production host, plus DEV_EDITION_HOST when set (non-production environments).
     """
     hosts = {_DE_HOST}
     extra = _host_of(os.getenv("DEV_EDITION_HOST"))

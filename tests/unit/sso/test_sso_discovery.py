@@ -11,7 +11,7 @@ from sso_fakes import API, API_HOST, DOMAIN, PORTAL, FakeResponse, discovery
 PROD_API = "https://api.developer-edition.protegrity.com"
 
 
-def test_valid_dev_test_document(dev_test_host):
+def test_valid_non_prod_document(dev_test_host):
     disc = validate_discovery(discovery(), PORTAL)
     assert disc["api_base_url"] == API
     assert disc["cognito_domain"] == DOMAIN
@@ -43,7 +43,7 @@ def test_non_allowlisted_api_host_names_the_fix():
         ("api_base_url", "http://" + API_HOST),
         ("api_base_url", API + "/v1"),
         ("cognito_domain", "https://login.evil.example.com"),
-        ("cognito_domain", "http://pde-sso-dev-test.auth.us-east-1.amazoncognito.com"),
+        ("cognito_domain", "http://example-sso.auth.us-east-1.amazoncognito.com"),
         ("issuer", "https://evil.example.com/us-east-1_abc"),
         ("issuer", "https://cognito-idp.us-east-1.amazonaws.com/eu-west-1_abc"),
         ("client_id", "../x"),

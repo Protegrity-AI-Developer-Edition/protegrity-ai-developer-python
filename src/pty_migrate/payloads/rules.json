@@ -846,39 +846,6 @@
         }
     },
     {
-        "role": "3",
-        "dataElement": "12",
-        "permission": {
-            "access": {
-                "protect": true,
-                "reProtect": true,
-                "unProtect": false
-            }
-        }
-    },
-    {
-        "role": "4",
-        "dataElement": "12",
-        "permission": {
-            "access": {
-                "protect": true,
-                "reProtect": true,
-                "unProtect": false
-            }
-        }
-    },
-    {
-        "role": "5",
-        "dataElement": "12",
-        "permission": {
-            "access": {
-                "protect": true,
-                "reProtect": true,
-                "unProtect": false
-            }
-        }
-    },
-    {
         "role": "1",
         "dataElement": "17",
         "permission": {
@@ -893,39 +860,6 @@
         "role": "2",
         "dataElement": "17",
         "noAccessOperation": "PROTECTED_VALUE",
-        "permission": {
-            "access": {
-                "protect": true,
-                "reProtect": true,
-                "unProtect": false
-            }
-        }
-    },
-    {
-        "role": "3",
-        "dataElement": "17",
-        "permission": {
-            "access": {
-                "protect": true,
-                "reProtect": true,
-                "unProtect": false
-            }
-        }
-    },
-    {
-        "role": "4",
-        "dataElement": "17",
-        "permission": {
-            "access": {
-                "protect": true,
-                "reProtect": true,
-                "unProtect": false
-            }
-        }
-    },
-    {
-        "role": "5",
-        "dataElement": "17",
         "permission": {
             "access": {
                 "protect": true,
@@ -958,39 +892,6 @@
         }
     },
     {
-        "role": "3",
-        "dataElement": "18",
-        "permission": {
-            "access": {
-                "protect": true,
-                "reProtect": true,
-                "unProtect": false
-            }
-        }
-    },
-    {
-        "role": "4",
-        "dataElement": "18",
-        "permission": {
-            "access": {
-                "protect": true,
-                "reProtect": true,
-                "unProtect": false
-            }
-        }
-    },
-    {
-        "role": "5",
-        "dataElement": "18",
-        "permission": {
-            "access": {
-                "protect": true,
-                "reProtect": true,
-                "unProtect": false
-            }
-        }
-    },
-    {
         "role": "1",
         "dataElement": "21",
         "permission": {
@@ -1005,39 +906,6 @@
         "role": "2",
         "dataElement": "21",
         "noAccessOperation": "PROTECTED_VALUE",
-        "permission": {
-            "access": {
-                "protect": true,
-                "reProtect": true,
-                "unProtect": false
-            }
-        }
-    },
-    {
-        "role": "3",
-        "dataElement": "21",
-        "permission": {
-            "access": {
-                "protect": true,
-                "reProtect": true,
-                "unProtect": false
-            }
-        }
-    },
-    {
-        "role": "4",
-        "dataElement": "21",
-        "permission": {
-            "access": {
-                "protect": true,
-                "reProtect": true,
-                "unProtect": false
-            }
-        }
-    },
-    {
-        "role": "5",
-        "dataElement": "21",
         "permission": {
             "access": {
                 "protect": true,
@@ -1081,17 +949,6 @@
         }
     },
     {
-        "role": "5",
-        "dataElement": "14",
-        "permission": {
-            "access": {
-                "protect": false,
-                "reProtect": false,
-                "unProtect": true
-            }
-        }
-    },
-    {
         "role": "1",
         "dataElement": "15",
         "permission": {
@@ -1116,17 +973,6 @@
     },
     {
         "role": "4",
-        "dataElement": "15",
-        "permission": {
-            "access": {
-                "protect": false,
-                "reProtect": false,
-                "unProtect": true
-            }
-        }
-    },
-    {
-        "role": "5",
         "dataElement": "15",
         "permission": {
             "access": {
@@ -1161,17 +1007,6 @@
     },
     {
         "role": "4",
-        "dataElement": "16",
-        "permission": {
-            "access": {
-                "protect": false,
-                "reProtect": false,
-                "unProtect": true
-            }
-        }
-    },
-    {
-        "role": "5",
         "dataElement": "16",
         "permission": {
             "access": {
@@ -1206,17 +1041,6 @@
     },
     {
         "role": "4",
-        "dataElement": "24",
-        "permission": {
-            "access": {
-                "protect": false,
-                "reProtect": false,
-                "unProtect": true
-            }
-        }
-    },
-    {
-        "role": "5",
         "dataElement": "24",
         "permission": {
             "access": {
@@ -1297,17 +1121,6 @@
     },
     {
         "role": "4",
-        "dataElement": "26",
-        "permission": {
-            "access": {
-                "protect": false,
-                "reProtect": false,
-                "unProtect": true
-            }
-        }
-    },
-    {
-        "role": "5",
         "dataElement": "26",
         "permission": {
             "access": {

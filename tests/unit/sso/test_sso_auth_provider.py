@@ -85,7 +85,7 @@ def test_other_token_errors_are_reported(creds_file, dev_test_host, http):
 
 
 def test_stored_host_must_be_allowlisted(creds_file, http):
-    # DEV_EDITION_HOST is not set, so api-test is not an allowed host.
+    # DEV_EDITION_HOST is not set, so the non-production API host is not allowed.
     with pytest.raises(InitializationError, match="not an allowed"):
         _provider()
     assert http.calls == []
