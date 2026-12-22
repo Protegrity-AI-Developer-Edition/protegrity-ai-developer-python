@@ -219,11 +219,10 @@ def test_check_endpoint_reachable(mock_get):
     ok, detail = check_cmd._check_endpoint_reachable("https://example.com")
     assert ok is True and "HTTP 200" in detail
 
-    # SSLError then fallback success
-    resp_warn = MagicMock(status_code=200)
-    mock_get.side_effect = [requests.exceptions.SSLError("Untrusted"), resp_warn]
+    # SSLError fails without falling back to verify=False
+    mock_get.side_effect = requests.exceptions.SSLError("Untrusted")
     ok, detail = check_cmd._check_endpoint_reachable("https://example.com")
-    assert ok is True and "reachable (SSL warning)" in detail
+    assert ok is False and "SSL error" in detail
 
     # ConnectionError
     mock_get.side_effect = requests.exceptions.ConnectionError()

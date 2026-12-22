@@ -83,7 +83,7 @@ class Protector(object):
             protector.get_version()
 
         """
-        return "1.3.0"
+        return "1.3.1"
 
     def get_version_ex(self):
         """Returns the extended version of the AP Python in use.
@@ -102,7 +102,7 @@ class Protector(object):
             protector.get_version_ex()
 
         """
-        return "SDK Version: 1.3.0, Core Version: 1.3.0"
+        return "SDK Version: 1.3.1, Core Version: 1.3.1"
 
     def terminate(self):
         return True

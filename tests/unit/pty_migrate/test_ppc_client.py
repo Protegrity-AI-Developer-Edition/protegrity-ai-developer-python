@@ -12,6 +12,10 @@ def client():
     return PPCClient("localhost", "admin", "password", port=443)
 
 
+def test_tls_verify_enabled_by_default(client):
+    assert client._session.verify is True
+
+
 def test_auth_header_success(client):
     mock_resp = MagicMock(status_code=200)
     mock_resp.headers = {"pty_access_jwt_token": "token123"}
