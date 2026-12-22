@@ -8,9 +8,6 @@ import logging
 import time
 
 import requests
-import urllib3
-
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +24,7 @@ class PPCClient:
         self._token_expiry = 0
         self._refresh_expiry = 0
         self._session = requests.Session()
-        self._session.verify = False
+        self._session.verify = True
         self._session.timeout = 30
 
     # ──────────────────────────────────────────────────────────

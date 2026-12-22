@@ -2,6 +2,13 @@
 
 All notable changes to the Protegrity AI Developer Edition Python project will be documented in this file.
 
+## [1.3.1] - 2026-12-22
+
+### 🔐 Security
+- **`pty migrate` TLS verification enabled by default.** `PPCClient` now verifies TLS certificates (`verify = True`) instead of disabling verification and suppressing `InsecureRequestWarning`, and `pty migrate check` no longer falls back to `verify = False` on SSL errors. For PPC clusters using a private CA (such as `cert-manager`'s `eclipse-ca`), export the CA certificate and set `REQUESTS_CA_BUNDLE`.
+
+---
+
 ## [1.3.0] - 2026-12-22
 
 ### 🎉 Added
