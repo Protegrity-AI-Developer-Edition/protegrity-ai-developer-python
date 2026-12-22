@@ -296,13 +296,8 @@ def _check_endpoint_reachable(host):
         if resp.status_code in (200, 401, 403):
             return True, f"HTTP {resp.status_code}"
         return True, f"HTTP {resp.status_code}"
-    except requests.exceptions.SSLError:
-        # Try without SSL verification
-        try:
-            resp = requests.get(f"{host}/v1/version", timeout=10, verify=False)  # NOSONAR
-            return True, "reachable (SSL warning)"
-        except Exception:
-            pass
+    except requests.exceptions.SSLError as e:
+        return False, f"SSL error: {e}"
     except requests.exceptions.ConnectionError:
         return False, "Connection refused"
     except requests.exceptions.Timeout:
