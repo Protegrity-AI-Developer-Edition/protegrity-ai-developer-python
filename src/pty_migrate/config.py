@@ -72,7 +72,7 @@ def _file_cfg():
         for k in _PASSWORD_KEYS:
             if k in cfg:
                 print(
-                    f"  ⚠ Ignoring '{k}' in {path}: set 'allow_secrets_in_file: true' "
+                    f"  WARNING: Ignoring '{k}' in {path}: set 'allow_secrets_in_file: true' "
                     f"to enable file-based passwords.",
                     file=sys.stderr,
                 )
@@ -83,7 +83,7 @@ def _file_cfg():
         for k in _PASSWORD_KEYS:
             if k in cfg:
                 print(
-                    f"  ⚠ Refusing to read '{k}' from {path}: file is group/world readable. "
+                    f"  WARNING: Refusing to read '{k}' from {path}: file is group/world readable. "
                     f"Run: chmod 600 {path}",
                     file=sys.stderr,
                 )

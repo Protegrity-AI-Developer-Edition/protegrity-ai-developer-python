@@ -361,3 +361,73 @@ def test_run_check_with_protect_fn_test(
     assert res == 0
     captured = capsys.readouterr()
     assert "READY FOR MIGRATION" in captured.out
+
+
+def test_bundled_rules_non_admin_roles_cannot_protect():
+    """Finance, Marketing, and HR cannot protect or reProtect any data element."""
+    from pty_migrate.payloads import load_payload
+
+    roles = {str(i + 1): r["name"].lower() for i, r in enumerate(load_payload("roles"))}
+    des = {str(i + 1): d["name"] for i, d in enumerate(load_payload("dataelements"))}
+    rules = load_payload("rules")
+
+    seen = set()
+    for rule in rules:
+        key = (str(rule["role"]), str(rule["dataElement"]))
+        assert key not in seen, f"Duplicate rule for {key}"
+        seen.add(key)
+
+        role_name = roles[key[0]]
+        de_name = des[key[1]]
+        access = rule["permission"]["access"]
+        if role_name in {"finance", "marketing", "hr"}:
+            assert access["protect"] is False, f"{role_name} must not protect {de_name}"
+            assert access["reProtect"] is False, f"{role_name} must not reProtect {de_name}"
+
+    idx = check_cmd._load_rules_index()
+    for user in ("finance", "marketing", "hr"):
+        for de in ("phone", "nin", "ssn", "passport"):
+            assert check_cmd._expected_can_protect(idx, user, de) is False
+            assert check_cmd._expected_round_trip(idx, user, de) is False
+
+
+def test_bundled_rules_hr_cannot_unprotect_restricted_elements():
+    """HR cannot unprotect elements disallowed by the hosted policy, and uses masking where configured."""
+    from pty_migrate.payloads import load_payload
+
+    idx = check_cmd._load_rules_index()
+    hr_role = idx["user_to_role"]["hr"]
+
+    for de in ("datetime", "datetime_yc", "int", "string", "text"):
+        did = idx["de_name_to_id"][de]
+        rule = idx["rules"].get((hr_role, did))
+        assert rule is None or rule["unProtect"] is False, f"hr must not unprotect {de}"
+
+    # HR has masked unprotect on PCI elements, number, and mask in the hosted policy
+    rules_by_key = {(str(r["role"]), str(r["dataElement"])): r for r in load_payload("rules")}
+    expected_hr_masks = {
+        "number": "1",
+        "mask": "1",
+        "iban": "1",
+        "ccn": "2",
+        "ccn_bin": "2",
+        "iban_cc": "2",
+    }
+    for de, expected_mask in expected_hr_masks.items():
+        did = idx["de_name_to_id"][de]
+        rule = rules_by_key[(hr_role, did)]
+        assert rule["permission"]["access"] == {"protect": False, "reProtect": False, "unProtect": True}
+        assert rule.get("mask") == expected_mask
+
+    # Marketing still unprotects these elements; HR still unprotects PII in the clear
+    mkt_role = idx["user_to_role"]["marketing"]
+    for de in ("datetime", "datetime_yc", "int", "string", "number", "text", "mask"):
+        did = idx["de_name_to_id"][de]
+        assert idx["rules"][(mkt_role, did)]["unProtect"] is True
+
+    for de in ("name", "address", "email"):
+        did = idx["de_name_to_id"][de]
+        rule = rules_by_key[(hr_role, did)]
+        assert rule["permission"]["access"]["unProtect"] is True
+        assert "mask" not in rule
+

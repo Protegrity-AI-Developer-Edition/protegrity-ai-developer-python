@@ -83,7 +83,7 @@ class Protector(object):
             protector.get_version()
 
         """
-        return "1.2.2"
+        return "1.3.0"
 
     def get_version_ex(self):
         """Returns the extended version of the AP Python in use.
@@ -102,7 +102,7 @@ class Protector(object):
             protector.get_version_ex()
 
         """
-        return "SDK Version: 1.2.2, Core Version: 1.2.2"
+        return "SDK Version: 1.3.0, Core Version: 1.3.0"
 
     def terminate(self):
         return True
@@ -145,7 +145,7 @@ class Session(object):
         self._closed = False
 
         # Usage statistics collector
-        self._stats = UsageCollector(user)
+        self._stats = UsageCollector(user, auth_mode=self._config.get("auth_mode"))
 
         # Register atexit handler so stats flush before interpreter shutdown
         atexit.register(self._atexit_flush)

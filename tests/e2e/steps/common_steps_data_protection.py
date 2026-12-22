@@ -5,7 +5,6 @@ from pytest_bdd import given, then, parsers
 		
 @given("protegrity_developer_python module is installed")
 @given("the appython module is available via the protegrity_developer_python installation")
-@given("the enviroment variables DEV_EDITION_EMAIL, DEV_EDITION_PASSWORD and DEV_EDITION_API_KEY are set")
 @given("sample application is present")
 @given("config.json is present")
 @given("a sample input file containing PII data")
@@ -13,6 +12,17 @@ from pytest_bdd import given, then, parsers
 @given("a policy is deployed with required data elements, users and permissions required to test the scenario")
 def do_nothing():
 	pass
+
+# Passes with either the legacy variables or a `pty auth login` sign-in.
+@given("Developer Edition credentials are available")
+def credentials_are_configured():
+	if all(os.getenv(v) for v in ("DEV_EDITION_EMAIL", "DEV_EDITION_PASSWORD", "DEV_EDITION_API_KEY")):
+		return
+	from appython import auth
+	info = auth.status()
+	assert info["auth_mode"] == "sso" and not info["error"], (
+		"Set DEV_EDITION_EMAIL, DEV_EDITION_PASSWORD and DEV_EDITION_API_KEY, or run `pty auth login`."
+	)
 
 @given(parsers.parse('a policy is deployed with required data elements and user "{user}" is present'))
 def get_user(user, shared_vars):

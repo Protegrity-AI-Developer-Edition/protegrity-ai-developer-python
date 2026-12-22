@@ -110,6 +110,7 @@ class TestAutoDetectAuthMode:
     def test_de_host_override_used_when_pty_cp_host_missing(self, monkeypatch):
         monkeypatch.setenv("DEV_EDITION_EMAIL", "u@e")
         monkeypatch.setenv("DEV_EDITION_PASSWORD", "p")
+        monkeypatch.setenv("DEV_EDITION_API_KEY", "k")
         monkeypatch.setenv("DEV_EDITION_HOST", "custom.dev.example.com")
         cfg = load_config()
         assert cfg["protect_host"] == "https://custom.dev.example.com"
@@ -156,6 +157,7 @@ class TestConflictDetection:
     def test_both_de_and_te_credentials_without_mode_raises(self, monkeypatch):
         monkeypatch.setenv("DEV_EDITION_EMAIL", "u@e")
         monkeypatch.setenv("DEV_EDITION_PASSWORD", "p")
+        monkeypatch.setenv("DEV_EDITION_API_KEY", "k")
         monkeypatch.setenv("PTY_CP_HOST", "https://cp.example.com/pty")
         monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIA...")
         with pytest.raises(EnvironmentError) as exc:

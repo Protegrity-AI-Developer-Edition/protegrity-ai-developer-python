@@ -8,16 +8,21 @@ import os
 from datetime import date, datetime
 
 
-def _stats_enabled():
+_DEVELOPER_EDITION_MODES = ("cognito", "sso")
+
+
+def _stats_enabled(auth_mode=None):
     """Check if stats collection is enabled.
 
-    Stats are only collected when DEV_EDITION_* env vars are set (i.e. Developer Edition).
-    Can be explicitly overridden with PTY_STATS=true/false.
+    Stats are collected for Developer Edition: the resolved auth mode is
+    `cognito` or `sso`. Without a resolved mode, falls back to the presence of
+    DEV_EDITION_* env vars. PTY_STATS=true/false always wins.
     """
     explicit = os.getenv("PTY_STATS")
     if explicit is not None:
         return explicit.lower() not in ("false", "0", "no", "off")
-    # Default: enabled only when Developer Edition env vars are present
+    if auth_mode is not None:
+        return auth_mode in _DEVELOPER_EDITION_MODES
     return any(k.startswith("DEV_EDITION_") for k in os.environ)
 
 
@@ -28,8 +33,8 @@ class UsageCollector:
     to disk when flush() is called (typically on session close).
     """
 
-    def __init__(self, user):
-        self._enabled = _stats_enabled()
+    def __init__(self, user, auth_mode=None):
+        self._enabled = _stats_enabled(auth_mode)
         self._user = user
         self._data_elements = {}
         self._session_started = date.today().isoformat()

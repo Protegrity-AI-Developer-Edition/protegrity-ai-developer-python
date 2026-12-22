@@ -1,0 +1,272 @@
+{
+  "format_version": 1,
+  "description": "Cross-SDK auth resolution cases, run by both the Python and Java SDKs.",
+  "base_credentials": {
+    "schema_version": 1,
+    "cognito_domain": "https://auth.example.test",
+    "client_id": "fixture-client-id",
+    "protect_host": "https://api.developer-edition.protegrity.com",
+    "provider": "google",
+    "refresh_token": "fixture-refresh-token",
+    "api_key": "fixture-api-key",
+    "obtained_at": "2030-01-01T00:00:00Z",
+    "refresh_expires_at": "2099-01-31T00:00:00Z"
+  },
+  "default_token_response": {
+    "status": 200,
+    "body": {"id_token": "fixture.id.token", "expires_in": 3600}
+  },
+  "cases": [
+    {
+      "id": "nothing_configured",
+      "description": "No credentials file and no variables: tell the developer to sign in.",
+      "env": {},
+      "expect": {"error": ["Cannot determine auth mode", "pty auth login"]}
+    },
+    {
+      "id": "sso_from_credentials_file",
+      "description": "A valid credentials file selects sso and binds the API host from the file.",
+      "env": {},
+      "credentials": {},
+      "expect": {"mode": "sso", "protect_host": "https://api.developer-edition.protegrity.com"}
+    },
+    {
+      "id": "sso_with_production_host_override",
+      "description": "PTY_CP_HOST set to the production Developer Edition host still uses sso.",
+      "env": {"PTY_CP_HOST": "https://api.developer-edition.protegrity.com"},
+      "credentials": {},
+      "expect": {"mode": "sso", "protect_host": "https://api.developer-edition.protegrity.com"}
+    },
+    {
+      "id": "explicit_sso_mode",
+      "description": "PTY_AUTH_MODE=sso with a valid credentials file.",
+      "env": {"PTY_AUTH_MODE": "sso"},
+      "credentials": {},
+      "expect": {"mode": "sso", "protect_host": "https://api.developer-edition.protegrity.com"}
+    },
+    {
+      "id": "explicit_sso_without_file",
+      "description": "PTY_AUTH_MODE=sso but no credentials file.",
+      "env": {"PTY_AUTH_MODE": "sso"},
+      "expect": {"error": ["PTY_AUTH_MODE=sso but no credentials file was found", "pty auth login"]}
+    },
+    {
+      "id": "legacy_trio_takes_precedence",
+      "description": "All three DEV_EDITION_* variables win over the credentials file.",
+      "env": {
+        "DEV_EDITION_EMAIL": "dev@example.test",
+        "DEV_EDITION_PASSWORD": "fixture-password",
+        "DEV_EDITION_API_KEY": "fixture-legacy-key"
+      },
+      "credentials": {},
+      "expect": {"mode": "cognito"}
+    },
+    {
+      "id": "explicit_cognito_ignores_credentials_file",
+      "description": "PTY_AUTH_MODE=cognito wins over the credentials file.",
+      "env": {"PTY_AUTH_MODE": "cognito"},
+      "credentials": {},
+      "expect": {"mode": "cognito"}
+    },
+    {
+      "id": "partial_trio_email_only",
+      "description": "Only DEV_EDITION_EMAIL set: an error, never a silent switch to sso.",
+      "env": {"DEV_EDITION_EMAIL": "dev@example.test"},
+      "credentials": {},
+      "expect": {"error": ["Incomplete Developer Edition credentials: DEV_EDITION_EMAIL set but DEV_EDITION_PASSWORD, DEV_EDITION_API_KEY missing."]}
+    },
+    {
+      "id": "partial_trio_api_key_only",
+      "description": "Only DEV_EDITION_API_KEY set.",
+      "env": {"DEV_EDITION_API_KEY": "fixture-legacy-key"},
+      "credentials": {},
+      "expect": {"error": ["Incomplete Developer Edition credentials: DEV_EDITION_API_KEY set but DEV_EDITION_EMAIL, DEV_EDITION_PASSWORD missing."]}
+    },
+    {
+      "id": "partial_trio_email_and_api_key",
+      "description": "Email and API key without the password.",
+      "env": {"DEV_EDITION_EMAIL": "dev@example.test", "DEV_EDITION_API_KEY": "fixture-legacy-key"},
+      "credentials": {},
+      "expect": {"error": ["Incomplete Developer Edition credentials: DEV_EDITION_EMAIL, DEV_EDITION_API_KEY set but DEV_EDITION_PASSWORD missing."]}
+    },
+    {
+      "id": "partial_trio_password_and_api_key",
+      "description": "Password and API key without the email.",
+      "env": {"DEV_EDITION_PASSWORD": "fixture-password", "DEV_EDITION_API_KEY": "fixture-legacy-key"},
+      "expect": {"error": ["Incomplete Developer Edition credentials: DEV_EDITION_PASSWORD, DEV_EDITION_API_KEY set but DEV_EDITION_EMAIL missing."]}
+    },
+    {
+      "id": "partial_trio_email_and_password",
+      "description": "Email and password without the API key: an error, never cognito or a silent switch to sso.",
+      "env": {"DEV_EDITION_EMAIL": "dev@example.test", "DEV_EDITION_PASSWORD": "fixture-password"},
+      "credentials": {},
+      "expect": {"error": ["Incomplete Developer Edition credentials: DEV_EDITION_EMAIL, DEV_EDITION_PASSWORD set but DEV_EDITION_API_KEY missing."]}
+    },
+    {
+      "id": "dev_edition_host_alone_is_not_a_credential",
+      "description": "DEV_EDITION_HOST only extends the host allowlist; the credentials file still selects sso.",
+      "env": {"DEV_EDITION_HOST": "api.dev.example.test"},
+      "credentials": {},
+      "expect": {"mode": "sso", "protect_host": "https://api.developer-edition.protegrity.com"}
+    },
+    {
+      "id": "dev_edition_host_alone_without_file",
+      "description": "DEV_EDITION_HOST alone is not enough to pick a mode.",
+      "env": {"DEV_EDITION_HOST": "api.dev.example.test"},
+      "expect": {"error": ["Cannot determine auth mode", "pty auth login"]}
+    },
+    {
+      "id": "sso_dev_test_host_allowlisted",
+      "description": "Credentials for a test environment work when DEV_EDITION_HOST allowlists that host.",
+      "env": {"DEV_EDITION_HOST": "api.dev.example.test"},
+      "credentials": {"set": {"protect_host": "https://api.dev.example.test"}},
+      "expect": {"mode": "sso", "protect_host": "https://api.dev.example.test"}
+    },
+    {
+      "id": "sso_dev_test_host_not_allowlisted",
+      "description": "Credentials for a host that is not allowlisted are refused.",
+      "env": {},
+      "credentials": {"set": {"protect_host": "https://api.dev.example.test"}},
+      "expect": {"error": ["The signed-in host https://api.dev.example.test is not an allowed Developer Edition host"]}
+    },
+    {
+      "id": "sso_credentials_host_not_https",
+      "description": "A stored host that is not a bare https origin is refused.",
+      "env": {},
+      "credentials": {"set": {"protect_host": "http://api.developer-edition.protegrity.com"}},
+      "expect": {"error": ["is not an allowed Developer Edition host"]}
+    },
+    {
+      "id": "sso_host_mismatch",
+      "description": "Credentials for one Developer Edition host while PTY_CP_HOST points at another.",
+      "env": {"DEV_EDITION_HOST": "api.dev.example.test", "PTY_CP_HOST": "https://api.dev.example.test"},
+      "credentials": {},
+      "expect": {"error": ["Your SSO sign-in is for https://api.developer-edition.protegrity.com, but the SDK is configured for https://api.dev.example.test"]}
+    },
+    {
+      "id": "explicit_sso_with_non_allowlisted_host",
+      "description": "PTY_AUTH_MODE=sso with a Team Edition (non-allowlisted) PTY_CP_HOST.",
+      "env": {"PTY_AUTH_MODE": "sso", "PTY_CP_HOST": "https://protect.team.example.test"},
+      "credentials": {},
+      "expect": {"error": ["PTY_AUTH_MODE=sso cannot be used with the Team Edition host https://protect.team.example.test"]}
+    },
+    {
+      "id": "team_edition_host_with_explicit_mode_ignores_sso",
+      "description": "A Team Edition host with an explicit Team Edition mode never uses the credentials file.",
+      "env": {"PTY_AUTH_MODE": "bearer_token", "PTY_CP_HOST": "https://protect.team.example.test"},
+      "credentials": {},
+      "expect": {"mode": "bearer_token"}
+    },
+    {
+      "id": "team_edition_host_with_aws_credentials",
+      "description": "A Team Edition host with AWS credentials selects aws_iam, not sso.",
+      "env": {"PTY_CP_HOST": "https://protect.team.example.test", "AWS_PROFILE": "fixture-profile"},
+      "credentials": {},
+      "expect": {"mode": "aws_iam"}
+    },
+    {
+      "id": "team_edition_host_skips_partial_trio_check",
+      "description": "A Team Edition host takes precedence, so a partial DEV_EDITION_* trio is not checked.",
+      "env": {
+        "DEV_EDITION_EMAIL": "dev@example.test",
+        "DEV_EDITION_PASSWORD": "fixture-password",
+        "PTY_CP_HOST": "https://protect.team.example.test",
+        "AWS_PROFILE": "fixture-profile"
+      },
+      "credentials": {},
+      "expect": {"mode": "aws_iam"}
+    },
+    {
+      "id": "team_edition_host_from_config_file_blocks_sso",
+      "description": "A Team Edition protect_host in config.yaml also stops the credentials file being used.",
+      "env": {},
+      "config_file": "protect_host: https://protect.team.example.test\n",
+      "credentials": {},
+      "expect": {"error": ["Cannot determine auth mode"]}
+    },
+    {
+      "id": "conflicting_developer_and_team_edition_variables",
+      "description": "DEV_EDITION_* and Team Edition variables together without PTY_AUTH_MODE.",
+      "env": {
+        "DEV_EDITION_EMAIL": "dev@example.test",
+        "DEV_EDITION_PASSWORD": "fixture-password",
+        "DEV_EDITION_API_KEY": "fixture-legacy-key",
+        "PTY_CP_HOST": "https://protect.team.example.test",
+        "AWS_PROFILE": "fixture-profile"
+      },
+      "credentials": {},
+      "expect": {"error": ["Conflicting credentials"]}
+    },
+    {
+      "id": "full_trio_with_team_edition_host_conflicts",
+      "description": "A Team Edition host requires a Team Edition mode, so the full DEV_EDITION_* trio never falls back to cognito.",
+      "env": {
+        "DEV_EDITION_EMAIL": "dev@example.test",
+        "DEV_EDITION_PASSWORD": "fixture-password",
+        "DEV_EDITION_API_KEY": "fixture-legacy-key",
+        "PTY_CP_HOST": "https://protect.team.example.test"
+      },
+      "credentials": {},
+      "expect": {"error": ["Conflicting credentials"]}
+    },
+    {
+      "id": "unknown_schema_version",
+      "description": "A file written by a newer CLI is refused, not guessed at.",
+      "env": {},
+      "credentials": {"set": {"schema_version": 2}},
+      "expect": {"error": ["has an unsupported schema_version (2)", "Upgrade the SDK or run `pty auth login`."]}
+    },
+    {
+      "id": "schema_version_missing",
+      "description": "A file without schema_version is refused.",
+      "env": {},
+      "credentials": {"remove": ["schema_version"]},
+      "expect": {"error": ["has an unsupported schema_version"]}
+    },
+    {
+      "id": "required_field_missing",
+      "description": "A file missing a required field is refused.",
+      "env": {},
+      "credentials": {"remove": ["refresh_token"]},
+      "expect": {"error": ["is missing refresh_token. Run `pty auth login`."]}
+    },
+    {
+      "id": "required_field_empty",
+      "description": "An empty required field counts as missing.",
+      "env": {},
+      "credentials": {"set": {"api_key": ""}},
+      "expect": {"error": ["is missing api_key. Run `pty auth login`."]}
+    },
+    {
+      "id": "corrupt_credentials_file",
+      "description": "A file that is not JSON is an error, not a silent skip.",
+      "env": {},
+      "credentials": {"raw": "{"},
+      "expect": {"error": ["Cannot read", "Run `pty auth login` to sign in again."]}
+    },
+    {
+      "id": "credentials_file_not_an_object",
+      "description": "A JSON file that is not an object is refused.",
+      "env": {},
+      "credentials": {"raw": "[]"},
+      "expect": {"error": ["is not a credentials file. Run `pty auth login`."]}
+    },
+    {
+      "id": "insecure_file_mode",
+      "description": "On POSIX, a file readable by group or others is refused.",
+      "env": {},
+      "credentials": {},
+      "credentials_file_mode": "0644",
+      "posix_only": true,
+      "expect": {"error": ["is readable by other users. Run: chmod 600"]}
+    },
+    {
+      "id": "expired_refresh_token",
+      "description": "The token endpoint rejects the refresh token: tell the developer to sign in again.",
+      "env": {},
+      "credentials": {},
+      "token_response": {"status": 400, "body": {"error": "invalid_grant"}},
+      "expect": {"error": ["Your sign-in expired. Run `pty auth login`."]}
+    }
+  ]
+}

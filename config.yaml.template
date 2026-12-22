@@ -17,6 +17,9 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # Auth mode — pick exactly one (or leave commented to let the SDK auto-detect).
 # Equivalent env var: PTY_AUTH_MODE
+#   sso             Developer Edition via `pty auth login` (auto-selected when
+#                   ~/.protegrity/credentials.json exists and no DEV_EDITION_*
+#                   credentials or Team Edition host is set)
 #   cognito         Developer Edition (auto-selected when DEV_EDITION_* set)
 #   aws_iam         SigV4 (auto-selected when PTY_CP_HOST + AWS creds present)
 #   bearer_token    static JWT  OR  OAuth2 client_credentials (see bearer_token section)
@@ -92,6 +95,14 @@
 # allow_secrets_in_file: true
 # ppc_password: changeme
 # workbench_password: changeme
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Developer Edition (sso mode)
+# Run `pty auth login` once; it writes ~/.protegrity/credentials.json (chmod 600),
+# which the SDK reads. Nothing goes in this file. Equivalent env vars:
+# PTY_CREDENTIALS_FILE   use a different credentials file (e.g. a CI secret)
+# DEV_EDITION_* credentials and a Team Edition protect_host take precedence.
+# ─────────────────────────────────────────────────────────────────────────────
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Developer Edition (legacy / cognito mode)
